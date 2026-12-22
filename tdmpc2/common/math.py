@@ -62,12 +62,13 @@ def two_hot(x, cfg):
 	elif cfg.num_bins == 1:
 		return symlog(x)
 	x = torch.clamp(symlog(x), cfg.vmin, cfg.vmax).squeeze(1)
-	bin_idx = torch.floor((x - cfg.vmin) / cfg.bin_size)
-	bin_offset = ((x - cfg.vmin) / cfg.bin_size - bin_idx).unsqueeze(-1)
+	bin_pos = torch.clamp((x - cfg.vmin) / cfg.bin_size, 0, cfg.num_bins - 1)
+	bin_idx = torch.floor(bin_pos)
+	bin_offset = (bin_pos - bin_idx).unsqueeze(-1)
 	soft_two_hot = torch.zeros(x.shape[0], cfg.num_bins, device=x.device, dtype=x.dtype)
-	bin_idx = bin_idx.long()
-	soft_two_hot = soft_two_hot.scatter(1, bin_idx.unsqueeze(1), 1 - bin_offset)
-	soft_two_hot = soft_two_hot.scatter(1, (bin_idx.unsqueeze(1) + 1) % cfg.num_bins, bin_offset)
+	bin_idx = bin_idx.long().unsqueeze(1)
+	soft_two_hot = soft_two_hot.scatter(1, bin_idx, 1 - bin_offset)
+	soft_two_hot = soft_two_hot.scatter_add(1, (bin_idx + 1).clamp(max=cfg.num_bins - 1), bin_offset)
 	return soft_two_hot
 
 
